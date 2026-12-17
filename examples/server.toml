@@ -1,0 +1,6 @@
+host = "example.org"
+port = 8080.0
+timeout = 30.5
+servers = ["example.org", "backup.example.org"]
+limits = [[10.0, 20.0], [30.5, 60.0]]
+paths = ["/var/www", "/var/log"]

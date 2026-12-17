@@ -1,0 +1,6 @@
+title = "Dungeon of Arrays"
+gravity = -9.81
+speed = 1.5
+hero = ["Aria", 100.0, [12.5, 7.25]]
+levels = ["Dungeon of Arrays", ["easy", 1.0], ["hard", 3.5]]
+physics = [-9.81, 1.5]
