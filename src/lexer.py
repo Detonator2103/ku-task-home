@@ -1,5 +1,3 @@
-"""Лексер: превращает текст конфигурации в список токенов."""
-
 import re
 from collections import namedtuple
 
@@ -31,7 +29,6 @@ SYMBOL_KINDS = {
 
 
 def explain_error(text, pos):
-    """Объясняет, почему в позиции pos не удалось прочитать токен."""
     char = text[pos]
     if text.startswith("{-", pos):
         return "не закрыт комментарий"
@@ -45,7 +42,6 @@ def explain_error(text, pos):
 
 
 def make_token(kind, text, line):
-    """Создаёт токен: отличает слово def от имени и называет символы."""
     if kind == "WORD":
         return Token("DEF" if text == KEYWORD_DEF else "NAME", text, line)
     if kind == "SYMBOL":
@@ -54,11 +50,6 @@ def make_token(kind, text, line):
 
 
 def tokenize(text):
-    """Делит текст на токены. Последний токен всегда EOF.
-
-    Пробелы и комментарии {- ... -} пропускаются.
-    Бросает ConfigError, если встретился неверный символ.
-    """
     tokens = []
     pos = 0
     line = 1
