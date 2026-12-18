@@ -29,10 +29,9 @@ def format_value(value):
     return repr(value)
 
 
-def to_toml(config):
-    lines = []
-    for name, value in config.items():
-        lines.append(f"{name} = {format_value(value)}")
+def to_toml(elements):
+    lines = [f"i{index} = {format_value(value)}"
+             for index, value in enumerate(elements, start=1)]
     if not lines:
         return ""
     return "\n".join(lines) + "\n"

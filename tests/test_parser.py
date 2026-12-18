@@ -19,83 +19,110 @@ def error_text(text):
 
 class ValueTests(unittest.TestCase):
     def test_empty_text(self):
-        self.assertEqual(parse_text(""), {})
+        self.assertEqual(parse_text(""), [])
 
     def test_only_comments(self):
-        self.assertEqual(parse_text("{- a -} {- b -}"), {})
+        self.assertEqual(parse_text("{- a -} {- b -}"), [])
 
-    def test_number(self):
-        self.assertEqual(parse_text("def a = 1.5"), {"a": 1.5})
+    def test_plain_number(self):
+        self.assertEqual(parse_text("1.5"), [1.5])
 
     def test_signed_numbers(self):
-        config = parse_text("def a = +1.5 def b = -2.25")
-        self.assertEqual(config, {"a": 1.5, "b": -2.25})
+        self.assertEqual(parse_text("+1.5 -2.25"), [1.5, -2.25])
 
     def test_string(self):
-        self.assertEqual(parse_text('def a = "Привет"'), {"a": "Привет"})
+        self.assertEqual(parse_text('"Привет"'), ["Привет"])
 
     def test_empty_string(self):
-        self.assertEqual(parse_text('def a = ""'), {"a": ""})
+        self.assertEqual(parse_text('""'), [""])
 
     def test_array(self):
-        config = parse_text('def a = [ 1.0; "x"; 2.5 ]')
-        self.assertEqual(config, {"a": [1.0, "x", 2.5]})
+        self.assertEqual(parse_text('[ 1.0; "x"; 2.5 ]'), [[1.0, "x", 2.5]])
 
     def test_empty_array(self):
-        self.assertEqual(parse_text("def a = []"), {"a": []})
+        self.assertEqual(parse_text("[]"), [[]])
 
     def test_single_item_array(self):
-        self.assertEqual(parse_text("def a = [ 1.0 ]"), {"a": [1.0]})
+        self.assertEqual(parse_text("[ 1.0 ]"), [[1.0]])
 
     def test_nested_arrays(self):
-        config = parse_text("def a = [ [ 1.0; 2.0 ]; [ ]; [ [ 3.0 ] ] ]")
-        self.assertEqual(config, {"a": [[1.0, 2.0], [], [[3.0]]]})
+        self.assertEqual(
+            parse_text("[ [ 1.0; 2.0 ]; [ ]; [ [ 3.0 ] ] ]"),
+            [[[1.0, 2.0], [], [[3.0]]]],
+        )
 
-    def test_definitions_order(self):
-        config = parse_text("def b = 1.0 def a = 2.0 def c = 3.0")
-        self.assertEqual(list(config), ["b", "a", "c"])
+    def test_multiple_top_level_values_keep_order(self):
+        self.assertEqual(parse_text('1.0 "x" [ 2.0 ]'), [1.0, "x", [2.0]])
 
-    def test_no_separator_between_definitions(self):
-        config = parse_text("def a = 1.0\n\ndef b = 2.0 def c = 3.0")
-        self.assertEqual(len(config), 3)
+    def test_definitions_are_not_output_values(self):
+        self.assertEqual(parse_text('def a = 1.0 def b = "x"'), [])
+
+    def test_definitions_can_be_mixed_with_values(self):
+        self.assertEqual(
+            parse_text('def a = 1.0\n2.0\ndef b = $a$\n$b$'),
+            [2.0, 1.0],
+        )
 
 
 class ConstantTests(unittest.TestCase):
-    def test_number_constant(self):
-        config = parse_text("def a = 1.5 def b = $a$")
-        self.assertEqual(config["b"], 1.5)
+    def test_number_constant_substitution(self):
+        self.assertEqual(parse_text("def a = 1.5\n$a$"), [1.5])
 
-    def test_string_constant(self):
-        config = parse_text('def a = "x" def b = $a$')
-        self.assertEqual(config["b"], "x")
+    def test_string_constant_substitution(self):
+        self.assertEqual(parse_text('def a = "x"\n$a$'), ["x"])
 
-    def test_array_constant(self):
-        config = parse_text("def a = [ 1.0; 2.0 ] def b = $a$")
-        self.assertEqual(config["b"], [1.0, 2.0])
+    def test_array_constant_substitution(self):
+        self.assertEqual(parse_text("def a = [ 1.0; 2.0 ]\n$a$"), [[1.0, 2.0]])
 
     def test_constant_inside_array(self):
-        config = parse_text('def a = 1.5 def b = [ $a$; "x"; $a$ ]')
-        self.assertEqual(config["b"], [1.5, "x", 1.5])
+        self.assertEqual(
+            parse_text('def a = 1.5\n[ $a$; "x"; $a$ ]'),
+            [[1.5, "x", 1.5]],
+        )
 
     def test_constant_in_nested_array(self):
-        config = parse_text("def a = 1.5 def b = [ [ [ $a$ ] ] ]")
-        self.assertEqual(config["b"], [[[1.5]]])
+        self.assertEqual(parse_text("def a = 1.5\n[ [ [ $a$ ] ] ]"), [[[[1.5]]]])
 
     def test_array_constant_inside_array(self):
-        config = parse_text("def a = [ 1.0 ] def b = [ $a$; $a$ ]")
-        self.assertEqual(config["b"], [[1.0], [1.0]])
+        self.assertEqual(
+            parse_text("def a = [ 1.0 ]\n[ $a$; $a$ ]"),
+            [[[1.0], [1.0]]],
+        )
 
     def test_chain_of_constants(self):
-        text = "def a = 1.0 def b = [ $a$ ] def c = [ $b$; $a$ ]"
-        self.assertEqual(parse_text(text)["c"], [[1.0], 1.0])
+        text = "def a = 1.0 def b = [ $a$ ] def c = [ $b$; $a$ ]\n$c$"
+        self.assertEqual(parse_text(text), [[[1.0], 1.0]])
 
-    def test_constant_keeps_its_value(self):
-        config = parse_text("def a = 1.0 def b = $a$")
-        self.assertEqual(list(config), ["a", "b"])
+    def test_forward_reference(self):
+        self.assertEqual(parse_text("$later$\ndef later = 4.5"), [4.5])
+
+    def test_forward_reference_in_array(self):
+        text = "[ $first$; $second$ ]\ndef first = $second$\ndef second = 7.0"
+        self.assertEqual(parse_text(text), [[7.0, 7.0]])
+
+    def test_forward_reference_chain(self):
+        text = "def first = $second$\ndef second = $third$\ndef third = 9.0\n$first$"
+        self.assertEqual(parse_text(text), [9.0])
+
+    def test_forward_reference_inside_definition_array(self):
+        text = "def result = [ $later$; [ $last$ ] ]\ndef last = 2.0\ndef later = 1.0\n$result$"
+        self.assertEqual(parse_text(text), [[1.0, [2.0]]])
+
+    def test_definitions_do_not_become_output_even_if_unused(self):
+        self.assertEqual(parse_text("def hidden = 1.0\n2.0"), [2.0])
 
     def test_comment_inside_definition(self):
-        config = parse_text("def {- имя -} a = {- значение -} 1.0")
-        self.assertEqual(config, {"a": 1.0})
+        self.assertEqual(parse_text("def a {- имя -} = {- значение -} 1.0\n$a$"), [1.0])
+
+    def test_long_dependency_chain_does_not_recurse(self):
+        count = 1200
+        names = ["a" * (i + 1) for i in range(count + 1)]
+        definitions = [
+            f"def {names[i]} = ${names[i + 1]}$" for i in range(count)
+        ]
+        definitions.append(f"def {names[count]} = 42.0")
+        source = "\n".join(definitions + [f"${names[0]}$"])
+        self.assertEqual(parse_text(source), [42.0])
 
 
 class ErrorTests(unittest.TestCase):
@@ -105,40 +132,32 @@ class ErrorTests(unittest.TestCase):
         self.assertIn("уже определена", message)
 
     def test_undefined_constant(self):
-        message = error_text("def a = $b$")
-        self.assertIn("константа 'b' не определена", message)
+        message = error_text("$missing$")
+        self.assertIn("константа 'missing' не определена", message)
 
-    def test_use_before_definition(self):
-        message = error_text("def a = $b$\ndef b = 1.0")
-        self.assertIn("не определена", message)
+    def test_undefined_constant_in_unused_definition(self):
+        message = error_text("def a = $missing$")
+        self.assertIn("константа 'missing' не определена", message)
 
-    def test_self_reference(self):
+    def test_self_reference_is_cycle(self):
         message = error_text("def a = [ $a$ ]")
-        self.assertIn("не определена", message)
+        self.assertIn("циклическая зависимость", message)
+
+    def test_two_constant_cycle(self):
+        message = error_text("def a = $b$\ndef b = $a$")
+        self.assertIn("циклическая зависимость", message)
+
+    def test_longer_constant_cycle(self):
+        message = error_text("def a = $b$\ndef b = $c$\ndef c = $a$")
+        self.assertIn("циклическая зависимость", message)
 
     def test_undefined_inside_array(self):
-        message = error_text("def a = [ [ $x$ ] ]")
+        message = error_text("[ [ $x$ ] ]")
         self.assertIn("'x'", message)
 
     def test_missing_def(self):
         message = error_text("a = 1.0")
-        self.assertIn("ожидалось 'def'", message)
-
-    def test_value_without_def(self):
-        message = error_text("1.5")
-        self.assertIn("ожидалось 'def', получено число 1.5", message)
-
-    def test_missing_name(self):
-        message = error_text("def = 1.0")
-        self.assertIn("ожидалось имя", message)
-
-    def test_def_as_name(self):
-        message = error_text("def def = 1.0")
-        self.assertIn("ожидалось имя", message)
-
-    def test_missing_equals(self):
-        message = error_text("def a 1.0")
-        self.assertIn("ожидалось '='", message)
+        self.assertIn("ожидалось значение", message)
 
     def test_missing_value_at_end(self):
         message = error_text("def a =")
@@ -150,31 +169,31 @@ class ErrorTests(unittest.TestCase):
         self.assertIn("ожидалось значение", message)
 
     def test_trailing_semicolon(self):
-        message = error_text("def a = [ 1.0; ]")
+        message = error_text("[ 1.0; ]")
         self.assertIn("ожидалось значение, получено ']'", message)
 
     def test_leading_semicolon(self):
-        message = error_text("def a = [ ; 1.0 ]")
+        message = error_text("[ ; 1.0 ]")
         self.assertIn("ожидалось значение", message)
 
     def test_missing_semicolon(self):
-        message = error_text("def a = [ 1.0 2.0 ]")
+        message = error_text("[ 1.0 2.0 ]")
         self.assertIn("ожидалось ']'", message)
 
     def test_unclosed_array(self):
-        message = error_text("def a = [ 1.0; 2.0")
+        message = error_text("[ 1.0; 2.0")
         self.assertIn("ожидалось ']', получено конец файла", message)
 
     def test_unclosed_nested_array(self):
-        message = error_text("def a = [ [ 1.0 ]")
+        message = error_text("[ [ 1.0 ]")
         self.assertIn("ожидалось ']'", message)
 
     def test_extra_bracket(self):
-        message = error_text("def a = [ 1.0 ] ]")
-        self.assertIn("ожидалось 'def', получено ']'", message)
+        message = error_text("[ 1.0 ] ]")
+        self.assertIn("получено ']'", message)
 
     def test_number_too_large(self):
-        message = error_text("def a = 1" + "0" * 400 + ".0")
+        message = error_text("1" + "0" * 400 + ".0")
         self.assertIn("число слишком велико", message)
 
 

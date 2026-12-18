@@ -58,11 +58,11 @@ class ArrayFormatTests(unittest.TestCase):
 
 class DocumentTests(unittest.TestCase):
     def test_empty_config(self):
-        self.assertEqual(to_toml({}), "")
+        self.assertEqual(to_toml([]), "")
 
     def test_one_line_per_constant(self):
-        text = to_toml({"b": 1.5, "a": "x", "c": [1.0]})
-        self.assertEqual(text, 'b = 1.5\na = "x"\nc = [1.0]\n')
+        text = to_toml([1.5, "x", [1.0]])
+        self.assertEqual(text, 'i1 = 1.5\ni2 = "x"\ni3 = [1.0]\n')
 
 
 if __name__ == "__main__":

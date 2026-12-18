@@ -33,24 +33,24 @@ class CliTests(unittest.TestCase):
         return path
 
     def test_translate_file(self):
-        path = self.write_file("def a = 1.5".encode("utf-8"))
+        path = self.write_file("1.5".encode("utf-8"))
         code, out, err = run_main(["--input", path])
-        self.assertEqual((code, out, err), (0, "a = 1.5\n", ""))
+        self.assertEqual((code, out, err), (0, "i1 = 1.5\n", ""))
 
     def test_short_option(self):
-        path = self.write_file("def a = 1.5".encode("utf-8"))
+        path = self.write_file("1.5".encode("utf-8"))
         code, out, _ = run_main(["-i", path])
-        self.assertEqual((code, out), (0, "a = 1.5\n"))
+        self.assertEqual((code, out), (0, "i1 = 1.5\n"))
 
     def test_cyrillic_output_is_utf8(self):
-        path = self.write_file('def a = "Привет"'.encode("utf-8"))
+        path = self.write_file('"Привет"'.encode("utf-8"))
         code, out, _ = run_main(["--input", path])
-        self.assertEqual((code, out), (0, 'a = "Привет"\n'))
+        self.assertEqual((code, out), (0, 'i1 = "Привет"\n'))
 
     def test_file_with_bom(self):
-        path = self.write_file(BOM + b"def a = 1.5")
+        path = self.write_file(BOM + b"1.5")
         code, out, _ = run_main(["--input", path])
-        self.assertEqual((code, out), (0, "a = 1.5\n"))
+        self.assertEqual((code, out), (0, "i1 = 1.5\n"))
 
     def test_empty_file(self):
         path = self.write_file(b"")
